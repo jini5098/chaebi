@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>오늘채비</title>
+<meta name="description" content="열면 바로 오늘 날씨·시간대별·추천옷·챙길 것. 소리로도 들을 수 있고 가만과 연동.">
+<meta name="theme-color" content="#f3ead6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오늘채비">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F3EAD6; --paper2:#FBF4E4; --ink:#3A3228; --soft:#8a7d64;
+    --sun:#E8A128; --brick:#C45B3C; --teal:#5E8F6E; --line:#E0D1AE;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%}
+  body{background:var(--paper); color:var(--ink); font-family:"Gowun Dodum",system-ui,sans-serif; line-height:1.7;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden; display:flex; flex-direction:column; align-items:center}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:9; opacity:.5; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");}
+  .wrap{width:100%; max-width:460px; padding:0 20px 44px; text-align:center}
+
+  header{padding:36px 0 6px}
+  .scene{width:168px; height:auto; display:block; margin:0 auto}
+  h1{font-family:"Gowun Batang",serif; font-weight:700; font-size:34px; letter-spacing:.03em; margin:12px 0 3px}
+  .greet{color:var(--soft); font-size:15px; margin-bottom:12px}
+
+  .load{margin:34px 0; color:var(--soft); font-size:15px}
+  .load .dot{display:inline-block; width:16px; height:16px; border:3px solid var(--line);
+    border-top-color:var(--brick); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-3px; margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  #out{display:none} #out.on{display:block; animation:rise .5s ease}
+  @keyframes rise{from{opacity:0; transform:translateY(8px)} to{opacity:1}}
+
+  .toprow{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+  .loc{display:inline-flex; align-items:center; gap:4px; color:var(--soft); font-size:13.5px}
+  .say{display:inline-flex; align-items:center; gap:7px; cursor:pointer; border:none;
+    background:var(--brick); color:var(--paper2); font-family:inherit; font-size:14.5px;
+    padding:9px 16px; border-radius:999px; box-shadow:2px 3px 0 rgba(58,50,40,.2); transition:transform .1s}
+  .say:active{transform:translate(1px,1px)}
+  .say.off{background:var(--paper2); color:var(--soft); border:1.5px solid var(--line); box-shadow:none}
+
+  .big{background:var(--paper2); border:1.5px solid var(--line); border-radius:22px; padding:20px 18px 16px;
+    box-shadow:2px 4px 0 rgba(58,50,40,.08); margin-bottom:12px}
+  .big .wx{font-size:50px; line-height:1}
+  .big .temp{font-family:"Gowun Batang",serif; font-weight:700; font-size:34px; margin:4px 0 0}
+  .big .desc{color:var(--soft); font-size:15px}
+  .big .mm{display:flex; justify-content:center; gap:16px; margin-top:10px; font-size:14px; color:#6f6450; flex-wrap:wrap}
+  .big .mm b{font-weight:700; color:var(--ink)}
+
+  .caption{background:#3A3228; color:#F4ECD8; border-radius:16px; padding:15px 17px; margin-bottom:14px;
+    text-align:left; display:flex; gap:11px; align-items:flex-start; box-shadow:2px 3px 0 rgba(58,50,40,.14)}
+  .caption .q{font-size:18px; flex:0 0 auto; margin-top:1px}
+  .caption .tx{font-size:15.5px; line-height:1.72}
+
+  .sec-lb{font-family:"Gowun Batang",serif; font-weight:700; font-size:14px; color:var(--soft); text-align:left; margin:16px 2px 8px}
+  .hours{display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; scrollbar-width:thin}
+  .hours::-webkit-scrollbar{height:5px} .hours::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px}
+  .hr{flex:0 0 auto; width:62px; background:var(--paper2); border:1.5px solid var(--line); border-radius:14px;
+    padding:10px 4px; box-shadow:1px 2px 0 rgba(58,50,40,.06)}
+  .hr .h{font-size:12.5px; color:var(--soft)} .hr .e{font-size:22px; margin:3px 0}
+  .hr .t{font-weight:700; font-size:15px} .hr .p{font-size:11px; color:#5b86a0; min-height:1em}
+
+  .card{background:var(--paper2); border:1.5px solid var(--line); border-radius:18px; padding:16px 18px; margin-bottom:11px;
+    text-align:left; display:flex; gap:14px; align-items:flex-start; box-shadow:2px 3px 0 rgba(58,50,40,.07)}
+  .card .em{font-size:28px; line-height:1.1; flex:0 0 auto}
+  .card .lb{font-family:"Gowun Batang",serif; font-weight:700; font-size:14px; color:var(--soft); margin-bottom:2px}
+  .card .vl{font-size:16.5px}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:3px}
+  .chip{background:var(--paper); border:1.5px solid var(--line); border-radius:999px; padding:5px 12px; font-size:14.5px}
+
+  #gaman{display:none; text-align:left; background:var(--paper2); border:1.5px solid var(--line); border-radius:18px;
+    padding:15px 18px; margin:14px 0 2px; box-shadow:2px 3px 0 rgba(58,50,40,.07)}
+  #gaman.on{display:block}
+  .gtop{display:flex; align-items:center; gap:10px}
+  .gtop .sp{font-size:24px} .gtop .nm{font-family:"Gowun Batang",serif; font-weight:700; font-size:16px}
+  .gtop .st{margin-left:auto; font-size:13px; color:var(--soft)}
+  .bar{height:9px; background:#EADFC2; border-radius:6px; overflow:hidden; margin:10px 0 6px; border:1px solid var(--line)}
+  .bar>i{display:block; height:100%; background:var(--teal); border-radius:6px}
+  .gnote{font-size:13.5px; color:#6f6450; margin-top:2px}
+  .glink{display:inline-block; margin-top:9px; color:#3f6b50; font-size:13.5px; text-decoration:none; border-bottom:1.5px solid rgba(94,143,110,.5)}
+
+  .refresh{margin-top:14px; background:transparent; border:1.5px solid var(--line); color:var(--soft);
+    font-family:inherit; font-size:14px; padding:9px 18px; border-radius:999px; cursor:pointer}
+  .err{color:var(--brick); font-size:14px; margin-top:20px}
+  .err button{display:block; margin:12px auto 0; background:var(--brick); color:var(--paper2); border:none;
+    font-family:inherit; font-size:15px; padding:11px 22px; border-radius:14px; cursor:pointer}
+  footer{color:var(--soft); font-size:12.5px; padding:8px 0 28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="scene" id="scene" viewBox="0 0 200 160" role="img" aria-label="창가 풍경">
+      <rect x="34" y="14" width="132" height="104" rx="8" fill="#4A3B2C"/>
+      <rect id="sky" x="41" y="21" width="118" height="90" rx="4" fill="#BFD6DC"/>
+      <clipPath id="winclip"><rect x="41" y="21" width="118" height="90" rx="4"/></clipPath>
+      <g clip-path="url(#winclip)">
+        <g id="sun">
+          <circle cx="100" cy="60" r="22" fill="#3A3228" opacity=".10" transform="translate(2.5,2.5)"/>
+          <circle cx="100" cy="60" r="22" fill="#E8A128"/>
+          <circle cx="96" cy="56" r="22" fill="#F2B84A" opacity=".55"/>
+          <g stroke="#E8A128" stroke-width="4" stroke-linecap="round">
+            <line x1="100" y1="26" x2="100" y2="19"/><line x1="128" y1="36" x2="134" y2="30"/>
+            <line x1="138" y1="60" x2="146" y2="60"/><line x1="72" y1="36" x2="66" y2="30"/><line x1="62" y1="60" x2="54" y2="60"/>
+          </g>
+        </g>
+        <g id="moon" style="display:none">
+          <circle cx="118" cy="52" r="16" fill="#EFE6C8"/><circle cx="124" cy="48" r="16" fill="#2E3D5C"/>
+        </g>
+        <g id="stars" style="display:none" fill="#EFE6C8">
+          <circle cx="62" cy="40" r="1.6"/><circle cx="84" cy="34" r="1.3"/><circle cx="76" cy="58" r="1.4"/>
+          <circle cx="150" cy="44" r="1.5"/><circle cx="138" cy="80" r="1.3"/><circle cx="58" cy="74" r="1.2"/>
+        </g>
+        <g id="clouds" style="display:none" fill="#DCE6E4">
+          <ellipse cx="78" cy="48" rx="20" ry="9"/><circle cx="68" cy="42" r="11"/><circle cx="88" cy="41" r="9"/>
+          <ellipse cx="128" cy="74" rx="17" ry="8"/><circle cx="120" cy="69" r="9"/><circle cx="136" cy="69" r="7"/>
+        </g>
+        <g id="precip"></g>
+      </g>
+      <line x1="100" y1="21" x2="100" y2="111" stroke="#4A3B2C" stroke-width="5"/>
+      <line x1="41" y1="66" x2="159" y2="66" stroke="#4A3B2C" stroke-width="5"/>
+      <polygon points="22,118 178,118 178,130 22,130" fill="#D89B36"/>
+      <polygon points="28,130 172,130 166,148 34,148" fill="#B37E34"/>
+      <path d="M78 148 l3 -20 h22 l3 20 z" fill="#C45B3C"/>
+      <path d="M103 130 q12 0 12 8 t-12 8" fill="none" stroke="#C45B3C" stroke-width="4"/>
+      <path d="M86 123 q-3 -5 2 -9" fill="none" stroke="#B9A98C" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M95 121 q-3 -5 2 -9" fill="none" stroke="#B9A98C" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <h1>오늘채비</h1>
+    <p class="greet" id="greet">오늘을 준비해요</p>
+  </header>
+
+  <div class="load" id="load"><span class="dot"></span>오늘 날씨 불러오는 중…</div>
+
+  <div id="out">
+    <div class="toprow">
+      <span class="loc" id="loc"></span>
+      <button class="say" id="say">🔊 들려줘</button>
+    </div>
+
+    <div class="big">
+      <div class="wx" id="wx">☀️</div>
+      <div class="temp" id="temp">—</div>
+      <div class="desc" id="desc">—</div>
+      <div class="mm"><span>최고 <b id="tmax">—</b></span><span>최저 <b id="tmin">—</b></span><span id="airwrap">미세먼지 <b id="air">—</b></span></div>
+    </div>
+
+    <div class="caption"><span class="q">🗣️</span><span class="tx" id="caption">—</span></div>
+
+    <div class="sec-lb">시간대별</div>
+    <div class="hours" id="hours"></div>
+
+    <div class="card"><div class="em">🧥</div><div><div class="lb">오늘 이 옷 어때요</div><div class="vl" id="cloth">—</div></div></div>
+    <div class="card"><div class="em">🎒</div><div><div class="lb">이건 챙기세요</div><div class="chips" id="bring"></div></div></div>
+
+    <div id="gaman">
+      <div class="gtop"><span class="sp" id="gsp">🌿</span><span class="nm" id="gnm">가만 식물</span><span class="st" id="gspeed"></span></div>
+      <div class="bar"><i id="smeter" style="width:0%"></i></div>
+      <div class="gnote" id="gnote">—</div>
+      <a class="glink" id="glink" href="#">가만에서 보기 →</a>
+    </div>
+
+    <button class="refresh" id="refresh">🔄 새로고침</button>
+  </div>
+
+  <div class="err" id="err"></div>
+</div>
+<footer>오늘채비 · 날씨 Open-Meteo · 가만과 연동</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const SVGNS="http://www.w3.org/2000/svg";
+const qs = new URLSearchParams(location.search);
+const DEFAULT = {lat:36.79, lon:127.00, name:"아산"};
+const GAMAN_URL = "https://jini5098.github.io/gaman/";  // 가만 위치
+
+function hourGreet(){
+  const h=new Date().getHours();
+  if(h<6) return "이른 새벽이에요"; if(h<11) return "좋은 아침이에요";
+  if(h<17) return "좋은 하루예요"; if(h<21) return "좋은 저녁이에요"; return "포근한 밤이에요";
+}
+function todOf(){ const h=new Date().getHours(); if(h>=6&&h<17)return"day"; if(h>=17&&h<20)return"eve"; return"night"; }
+$("greet").textContent = hourGreet();
+
+function wxInfo(code){
+  if(code===0) return ["맑음","☀️","clear"];
+  if(code<=2) return ["대체로 맑음","🌤️","clear"];
+  if(code===3) return ["흐림","☁️","cloud"];
+  if(code===45||code===48) return ["안개","🌫️","cloud"];
+  if(code>=51&&code<=57) return ["이슬비","🌦️","rain"];
+  if(code>=61&&code<=67) return ["비","🌧️","rain"];
+  if(code>=71&&code<=77) return ["눈","❄️","snow"];
+  if(code>=80&&code<=82) return ["소나기","🌦️","rain"];
+  if(code>=85&&code<=86) return ["눈 소나기","🌨️","snow"];
+  if(code>=95) return ["천둥번개","⛈️","rain"];
+  return ["흐림","☁️","cloud"];
+}
+function renderScene(kind, tod){
+  const bad=(kind==="cloud"||kind==="rain"||kind==="snow");
+  let sky;
+  if(tod==="night") sky = bad ? "#273247" : "#2E3D5C";
+  else if(tod==="eve") sky = bad ? "#B59A86" : "#E0B36A";
+  else sky = bad ? "#A9B8BC" : "#BFD6DC";
+  $("sky").setAttribute("fill", sky);
+  $("sun").style.display   = (tod!=="night" && !bad) ? "" : "none";
+  $("moon").style.display  = (tod==="night") ? "" : "none";
+  $("stars").style.display = (tod==="night" && !bad) ? "" : "none";
+  $("clouds").style.display= bad ? "" : "none";
+  const P=$("precip"); while(P.firstChild) P.removeChild(P.firstChild);
+  if(kind==="rain"){
+    for(let i=0;i<16;i++){ const x=46+Math.random()*108, y=24+Math.random()*82;
+      const l=document.createElementNS(SVGNS,"line");
+      l.setAttribute("x1",x); l.setAttribute("y1",y); l.setAttribute("x2",x-3); l.setAttribute("y2",y+8);
+      l.setAttribute("stroke", tod==="night"?"#9FB0C2":"#7D93A6"); l.setAttribute("stroke-width","1.6"); l.setAttribute("stroke-linecap","round"); P.appendChild(l); }
+  } else if(kind==="snow"){
+    for(let i=0;i<16;i++){ const x=46+Math.random()*108, y=24+Math.random()*82;
+      const c=document.createElementNS(SVGNS,"circle");
+      c.setAttribute("cx",x); c.setAttribute("cy",y); c.setAttribute("r",1.5+Math.random()*1.5); c.setAttribute("fill","#F3EEDF"); P.appendChild(c); }
+  }
+}
+
+function clothFor(t){
+  if(t>=28) return "민소매나 반팔이면 딱이에요";
+  if(t>=23) return "반팔, 얇은 셔츠가 좋아요";
+  if(t>=20) return "얇은 긴팔이나 가디건이 적당해요";
+  if(t>=17) return "맨투맨이나 가디건을 걸쳐요";
+  if(t>=12) return "자켓이나 니트가 필요해요";
+  if(t>=9)  return "코트나 가죽자켓을 입어요";
+  if(t>=5)  return "두꺼운 코트에 히트텍까지요";
+  return "패딩에 목도리, 장갑까지 단단히요";
+}
+function bringFor(d){
+  const out=[];
+  if(d.kind==="rain"||d.pprob>=50) out.push("☂️ 우산");
+  if(d.kind==="snow") out.push("🧤 장갑·미끄럼 조심");
+  if(d.uv>=6) out.push("🧴 선크림");
+  if((d.tmax-d.tmin)>=10) out.push("🧥 겉옷(일교차 커요)");
+  if(d.pm25!=null&&(d.pm25>=36||d.pm10>=81)) out.push("😷 마스크");
+  if(!out.length) out.push("👍 특별히 챙길 건 없어요");
+  return out;
+}
+function airGrade(pm25){
+  if(pm25==null) return ["—",""];
+  if(pm25<=15) return ["좋음","🟢"]; if(pm25<=35) return ["보통","🟡"];
+  if(pm25<=75) return ["나쁨","🟠"]; return ["매우나쁨","🔴"];
+}
+
+async function getPos(){
+  return new Promise(res=>{
+    if(!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      p=>res({lat:p.coords.latitude, lon:p.coords.longitude, name:null}),
+      ()=>res(null), {timeout:8000, maximumAge:600000});
+  });
+}
+async function cityName(lat,lon){
+  try{ const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
+    const j=await r.json(); return j.city||j.locality||j.principalSubdivision||null;
+  }catch(e){ return null; }
+}
+async function fetchAll(lat,lon){
+  const wxU=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    +`&current=temperature_2m,apparent_temperature,weather_code`
+    +`&hourly=temperature_2m,weather_code,precipitation_probability`
+    +`&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,weather_code`
+    +`&timezone=Asia%2FSeoul&forecast_days=2`;
+  const aqU=`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5,pm10&timezone=Asia%2FSeoul`;
+  const [w,a]=await Promise.all([fetch(wxU).then(r=>r.json()), fetch(aqU).then(r=>r.json()).catch(()=>null)]);
+  const c=w.current, dd=w.daily, H=w.hourly;
+  const now=new Date(); const cur=new Date(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours());
+  let start=0; for(let i=0;i<H.time.length;i++){ if(new Date(H.time[i])>=cur){start=i;break;} }
+  const hours=[];
+  for(let i=start;i<start+12&&i<H.time.length;i++)
+    hours.push({t:new Date(H.time[i]), temp:Math.round(H.temperature_2m[i]), code:H.weather_code[i],
+      p:H.precipitation_probability?H.precipitation_probability[i]:null, first:i===start});
+  return {
+    temp:Math.round(c.temperature_2m), feels:Math.round(c.apparent_temperature),
+    code:(dd.weather_code?dd.weather_code[0]:c.weather_code),
+    tmax:Math.round(dd.temperature_2m_max[0]), tmin:Math.round(dd.temperature_2m_min[0]),
+    pprob:dd.precipitation_probability_max?dd.precipitation_probability_max[0]:0,
+    uv:dd.uv_index_max?Math.round(dd.uv_index_max[0]):0,
+    pm25:a&&a.current?Math.round(a.current.pm2_5):null,
+    pm10:a&&a.current?Math.round(a.current.pm10):null, hours
+  };
+}
+
+/* 오늘 날씨 → 식물이 자라는 속도 (가만 앱의 성장 가중치와 동일) */
+function growthSpeed(kind){
+  switch(kind){
+    case "clear": return {mult:1.25, label:"쑥쑥", note:"맑은 날이라 평소보다 빠르게 자라요", sp:"🌿"};
+    case "rain":  return {mult:1.0,  label:"꾸준히", note:"비가 와서 물 주듯, 보통 속도로 자라요", sp:"🌱"};
+    case "cloud": return {mult:0.85, label:"천천히", note:"흐린 날이라 조금 느리게 자라요", sp:"🍃"};
+    case "snow":  return {mult:0.55, label:"느릿느릿", note:"추운 날이라 많이 느리게 자라요", sp:"❄️"};
+    default:      return {mult:1.0,  label:"꾸준히", note:"오늘은 보통 속도로 자라요", sp:"🌱"};
+  }
+}
+function renderGrowth(kind){
+  const g=growthSpeed(kind);
+  let nm="가만 식물";
+  try{ const s=JSON.parse(localStorage.getItem('gaman')||'null'); if(s&&s.name) nm=s.name; }catch(e){}
+  $("gsp").textContent=g.sp; $("gnm").textContent=nm;
+  $("gspeed").textContent=`오늘 ${g.label} · ×${g.mult}`;
+  $("smeter").style.width=Math.round(g.mult/1.25*100)+"%";
+  $("gnote").textContent=g.note;
+  $("glink").href=GAMAN_URL; $("gaman").classList.add("on");
+  return {nm, ...g};
+}
+
+let LINE="";
+function speak(text){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang="ko-KR"; u.rate=0.98; u.pitch=1.02;
+  const ko=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith("ko"));
+  if(ko) u.voice=ko; speechSynthesis.speak(u);
+}
+
+function render(d,name){
+  const [desc,emoji,kind]=wxInfo(d.code); d.kind=kind;
+  const [ag,aemo]=airGrade(d.pm25);
+  const cloth=clothFor(d.feels); const brings=bringFor(d);
+
+  renderScene(kind, todOf());
+
+  $("loc").textContent = name ? ("📍 "+name) : "📍 내 위치";
+  $("wx").textContent=emoji; $("temp").textContent=d.temp+"°";
+  $("desc").textContent=`${desc} · 체감 ${d.feels}°`;
+  $("tmax").textContent=d.tmax+"°"; $("tmin").textContent=d.tmin+"°";
+  if(d.pm25==null){ $("airwrap").style.display="none"; } else { $("airwrap").style.display=""; $("air").textContent=`${aemo} ${ag}`; }
+
+  $("hours").innerHTML = d.hours.map(h=>{
+    const [,e]=wxInfo(h.code); const hh=h.first?"지금":(h.t.getHours()+"시");
+    const pr=(h.p!=null&&h.p>=30)?`💧${h.p}%`:"";
+    return `<div class="hr"><div class="h">${hh}</div><div class="e">${e}</div><div class="t">${h.temp}°</div><div class="p">${pr}</div></div>`;
+  }).join("");
+
+  $("cloth").textContent=cloth;
+  $("bring").innerHTML=brings.map(b=>`<span class="chip">${b}</span>`).join("");
+
+  const G=renderGrowth(kind);
+
+  const bringText=brings.map(b=>b.replace(/^[^\s]+\s/,"")).join(", ");
+  const airText=d.pm25==null?"":` 미세먼지는 ${ag}이에요.`;
+  const whereText=name?`${name}은 `:"";
+  LINE=`${hourGreet()}. ${whereText}${desc}, 지금 ${d.temp}도, 체감 ${d.feels}도예요. `
+    +`낮 최고 ${d.tmax}도, 최저 ${d.tmin}도.${airText} ${cloth}. ${bringText} 챙기세요.`;
+  LINE += ` 오늘 ${G.nm}는 ${G.label} 자라는 날이에요.`;
+  LINE += " 좋은 하루 보내세요.";
+  $("caption").textContent=LINE;
+
+  $("load").style.display="none"; $("err").textContent=""; $("out").classList.add("on");
+}
+
+async function load(){
+  $("out").classList.remove("on"); $("load").style.display="block"; $("err").textContent="";
+  if("speechSynthesis" in window) speechSynthesis.getVoices();
+  try{
+    let pos=await getPos(); if(!pos) pos=DEFAULT;
+    let name=pos.name; if(!name) name=await cityName(pos.lat,pos.lon);
+    const d=await fetchAll(pos.lat,pos.lon);
+    window._last={d,name}; render(d,name);
+  }catch(e){
+    $("load").style.display="none";
+    $("err").innerHTML="날씨를 못 불러왔어요. 인터넷을 확인해 주세요.<button id='retry'>다시 시도</button>";
+    $("retry").onclick=load;
+  }
+}
+
+$("say").addEventListener("click", ()=>{ if(LINE) speak(LINE); });
+$("refresh").addEventListener("click", load);
+
+renderScene("clear", todOf());
+
+// 데모(?demo=1)
+if(qs.has('demo')){
+  const now=new Date(); const hrs=[]; const codes=[61,63,80,3,2,1,0,0,2,3,45,71];
+  for(let i=0;i<12;i++){ const t=new Date(now.getTime()+i*3600000);
+    hrs.push({t, temp:8-Math.round(Math.sin(i/2)*3), code:codes[i], p:[70,60,50,30,10,0,0,0,10,20,40,30][i], first:i===0}); }
+  try{ if(!localStorage.getItem('gaman')) localStorage.setItem('gaman', JSON.stringify({plantedAt:Date.now()-6*86400000, name:"초록이", flower:"daisy", setup:true})); }catch(e){}
+  window._last={d:{temp:7,feels:4,code:61,tmax:12,tmin:2,pprob:70,uv:2,pm25:48,pm10:70,hours:hrs}, name:"아산"};
+  render(window._last.d, window._last.name);
+} else {
+  load();  // 열자마자 자동으로 다 불러옴
+}
+</script>
+</body>
+</html>
